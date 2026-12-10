@@ -2,6 +2,7 @@
 """Unit tests for dmiparse."""
 
 import os
+import tempfile
 
 import dmiparse
 import unittest
@@ -95,6 +96,21 @@ class DmiParserTest(unittest.TestCase):
 
     self.assertIn(14, groups)
     self.assertEqual(['0x0125', '0x0126'], groups[14])
+
+  def testDmiParseSkipsLinesWithoutColon(self):
+    dump = ('Handle 0x0030, DMI type 10, 6 bytes\n'
+            'On Board Device Information\n'
+            '\tOn Board Device 1 Information\n'
+            '\tType: Video\n'
+            '\tStatus: Enabled\n\n')
+    with tempfile.TemporaryDirectory() as tmp_dir:
+      dump_file = os.path.join(tmp_dir, 'dump.txt')
+      with open(dump_file, 'w') as fp:
+        fp.write(dump)
+      records, groups = dmiparse.DmiParser(dump_file).parse()
+
+    self.assertEqual(['0x0030'], groups[10])
+    self.assertEqual('Video', records['0x0030'].props['Type'].val)
 
 
 if __name__ == '__main__':
