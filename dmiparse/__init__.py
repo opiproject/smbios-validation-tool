@@ -99,6 +99,11 @@ class DmiParser:
     def get_indent_level(line):
       return len(list(itertools.takewhile(lambda c: c.isspace(), line)))
 
+    def get_next_indent_level(line_num):
+      if line_num + 1 >= len(lines):
+        return 0
+      return get_indent_level(lines[line_num + 1])
+
     for line_num, line in enumerate(lines):
       # Parse the first line of each table, which is in the format of:
       # Handle 0xXX, DMI type X, X bytes
@@ -120,17 +125,18 @@ class DmiParser:
       if state == STATE_RECORD_NAME:
         state = STATE_READ_KV
       elif state == STATE_READ_KV:
+        if ':' not in line:  # e.g. a title line without a key-value pair.
+          continue
         prop_name, prop_value = [x.strip() for x in line.split(':', 1)]
         prop = Property(prop_value)
-        if line_num < len(lines) and get_indent_level(line) < get_indent_level(
-            lines[line_num + 1]):
+        if get_indent_level(line) < get_next_indent_level(line_num):
           state = STATE_LIST_PROPERTY
         else:
           record.props[prop_name] = prop
       elif state == STATE_LIST_PROPERTY:
         prop.add_item(line.strip())
-        if get_indent_level(line) > get_indent_level(
-            lines[line_num + 1]) and get_indent_level(line) <= 2:
+        if get_indent_level(line) > get_next_indent_level(
+            line_num) and get_indent_level(line) <= 2:
           state = STATE_READ_KV
           record.props[prop_name] = prop
 
